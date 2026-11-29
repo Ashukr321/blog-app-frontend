@@ -8,7 +8,8 @@ const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
 
 export default defineConfig({
     testDir: "./src/tests/e2e",
-    fullyParallel: true,
+    // One at a time: the API rate-limits per user (30/min) and per IP (100/15 min).
+    workers: 1,
     forbidOnly: !!process.env.CI,
     retries: process.env.CI ? 2 : 0,
     reporter: [["list"], ["html", { open: "never" }]],

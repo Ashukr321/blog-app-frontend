@@ -39,6 +39,14 @@ export const getAuthorPosts = async (
         })
     ).data;
 
+/** The logged-in user's drafts, last edited first. */
+export const getMyDrafts = async (cursor?: string, limit = PAGE_SIZE) =>
+    (
+        await apiClient.get<Page<Post>>("/me/drafts", {
+            params: { limit, cursor },
+        })
+    ).data;
+
 export const getProfile = async (userId: string) =>
     (await apiClient.get<{ data: Profile }>(`/profiles/${userId}`)).data.data;
 

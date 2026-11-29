@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 
-export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:9000/v1";
+export const API =
+    process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:9000/v1";
 
 /** Saved by auth.setup.ts; also a Playwright storageState (gitignored). */
 export const AUTH_FILE = "playwright/.auth/user.json";

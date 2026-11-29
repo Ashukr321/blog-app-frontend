@@ -329,8 +329,8 @@ export default function PostView({ slug }: { slug: string }) {
                     <Badge variant="secondary" className="mr-2">
                         Draft
                     </Badge>
-                    Only you can see this post. Bookmark this page to find it
-                    again.
+                    Only you can see this post. Find it again under &ldquo;Your
+                    drafts&rdquo; on your dashboard.
                 </p>
             )}
 

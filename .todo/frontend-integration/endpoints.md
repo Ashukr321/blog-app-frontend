@@ -9,6 +9,7 @@ Shapes for errors, pagination and auth are in [README.md](./README.md).
 | 2   | `POST`   | `/auth/login`              | 🔓   | 200     |
 | 3   | `GET`    | `/me/profile`              | 🔒   | 200     |
 | 4   | `PATCH`  | `/me/profile`              | 🔒   | 200     |
+| 19  | `GET`    | `/me/drafts`               | 🔒   | 200     |
 | 5   | `GET`    | `/profiles/{userId}`       | 🔓   | 200     |
 | 6   | `GET`    | `/profiles/{userId}/posts` | 🔓   | 200     |
 | 7   | `GET`    | `/posts`                   | 🔓   | 200     |
@@ -157,6 +158,14 @@ Send at least one field:
 
 Email and password can't be changed here. **200** `{ "data": Profile }`. Errors: `400` (empty body or bad field), `401`.
 
+### 19. `GET /me/drafts?limit=&cursor=` 🔒
+
+The logged-in user's own **drafts**, last edited first (drafts have no `publishedAt`, so it is `null`). Nobody else's drafts are ever returned.
+
+**200** `{ "data": Post[], "meta": { "limit", "nextCursor" } }`. Errors: `400` (bad cursor), `401`.
+
+To publish one: `PATCH /posts/{postId}` with `{ "status": "published" }` (#10). Open one with `GET /posts/by-slug/{slug}` (#8); drafts there are visible to their author only.
+
 ---
 
 ## Public profiles
@@ -169,7 +178,7 @@ Email and password can't be changed here. **200** `{ "data": Profile }`. Errors:
 
 That author's **published** posts, newest first. **200** `{ "data": Post[], "meta": { "limit", "nextCursor" } }`. `404` if the user doesn't exist.
 
-Note: an author's own drafts are not listed anywhere yet; only reachable by slug.
+The author's own drafts are listed by `GET /me/drafts` (#19).
 
 ---
 

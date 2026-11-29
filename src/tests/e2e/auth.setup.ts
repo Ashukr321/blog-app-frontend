@@ -8,11 +8,18 @@ import { API, AUTH_FILE, readToken } from "./helpers";
 setup("log in once", async ({ request, baseURL }) => {
     const email = process.env.E2E_EMAIL;
     const password = process.env.E2E_PASSWORD;
-    setup.skip(!email || !password, "Set E2E_EMAIL and E2E_PASSWORD in .env.e2e");
+    setup.skip(
+        !email || !password,
+        "Set E2E_EMAIL and E2E_PASSWORD in .env.e2e",
+    );
 
     if (existsSync(AUTH_FILE)) {
         const saved = JSON.parse(readFileSync(AUTH_FILE, "utf8"));
-        if (saved.expiresAt - Date.now() > 10 * 60 * 1000) return;
+        // Reuse only if it won't expire mid-run and still belongs to a real account.
+        const me = await request.get(`${API}/me/profile`, {
+            headers: { Authorization: `Bearer ${readToken()}` },
+        });
+        if (saved.expiresAt - Date.now() > 10 * 60 * 1000 && me.ok()) return;
     }
 
     const res = await request.post(`${API}/auth/login`, {

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -77,6 +78,7 @@ export default function RegisterPage() {
                                 password,
                             }),
                         );
+                        toast.success("Account created. Welcome!");
                         router.replace("/dashboard");
                     } catch (e) {
                         setError(e);

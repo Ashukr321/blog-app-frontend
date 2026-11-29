@@ -5,7 +5,7 @@ Everything a frontend (web or mobile) needs to talk to the blog API.
 | File                           | What's in it                                          |
 | ------------------------------ | ----------------------------------------------------- |
 | [README.md](./README.md)       | Setup, auth, errors, pagination, a ready `api` client |
-| [endpoints.md](./endpoints.md) | All 18 endpoints: request, response, errors           |
+| [endpoints.md](./endpoints.md) | All 19 endpoints: request, response, errors           |
 | [ui-flows.md](./ui-flows.md)   | Screen-by-screen recipes (feed, post page, editor…)   |
 
 The machine-readable contract is [`docs/api/openapi.json`](../api/openapi.json). Swagger UI runs at `http://localhost:9000/v1/docs` (not in production).

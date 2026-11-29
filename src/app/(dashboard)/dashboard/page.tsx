@@ -7,7 +7,7 @@ import PostGrid from "@/components/blog/PostGrid";
 import EmptyState from "@/components/common/EmptyState";
 import UserAvatar from "@/components/common/UserAvatar";
 import { useAuth } from "@/providers/AuthProvider";
-import { getAuthorPosts } from "@/services";
+import { getAuthorPosts, getMyDrafts } from "@/services";
 
 function MyPosts({ userId }: { userId: string }) {
     return (
@@ -56,13 +56,25 @@ export default function DashboardPage() {
                 </div>
             </div>
             <section>
+                <h2 className="mb-4 text-lg font-semibold">Your drafts</h2>
+                <p className="text-muted-foreground -mt-3 mb-4 text-xs">
+                    Only you can see these. Open one to edit or publish it.
+                </p>
+                <PostGrid
+                    key={me.userId}
+                    load={getMyDrafts}
+                    empty={
+                        <p className="text-muted-foreground text-sm">
+                            No drafts. Use &ldquo;Save draft&rdquo; while
+                            writing to keep a post here until it&apos;s ready.
+                        </p>
+                    }
+                />
+            </section>
+            <section>
                 <h2 className="mb-4 text-lg font-semibold">
                     Your published posts
                 </h2>
-                <p className="text-muted-foreground -mt-3 mb-4 text-xs">
-                    Drafts aren&apos;t listed yet; open them from the link you
-                    get after saving.
-                </p>
                 <MyPosts userId={me.userId} />
             </section>
         </div>
