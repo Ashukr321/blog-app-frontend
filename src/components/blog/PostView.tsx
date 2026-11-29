@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -33,14 +34,16 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import UserAvatar from "@/components/common/UserAvatar";
 import Comments from "@/components/blog/Comments";
+import { useFetch } from "@/hooks/useFetch";
+import { useAuth } from "@/providers/AuthProvider";
 import {
-    useDeletePost,
-    useMe,
-    usePost,
-    useReaction,
-    useSavePost,
-    useShare,
-} from "@/react-query";
+    deletePost,
+    getPostBySlug,
+    removeReaction,
+    setReaction,
+    sharePost,
+    updatePost,
+} from "@/services";
 import type { PostDetail, Reaction, SharePlatform } from "@/types/post";
 import { errorMessage, errorStatus } from "@/utils/apiClient";
 import { formatDate } from "@/utils/format";
@@ -74,18 +77,45 @@ const SHARE: {
     },
 ];
 
-function Actions({ post, loggedIn }: { post: PostDetail; loggedIn: boolean }) {
+type OnChange = (post: PostDetail) => void;
+
+function Actions({
+    post,
+    loggedIn,
+    onChange,
+}: {
+    post: PostDetail;
+    loggedIn: boolean;
+    onChange: OnChange;
+}) {
     const router = useRouter();
-    const react = useReaction(post);
-    const share = useShare(post);
+    const [reacting, setReacting] = useState(false);
     const requireLogin = () => router.push(`/login?next=/blog/${post.slug}`);
 
-    const onReact = (type: Reaction) =>
-        loggedIn
-            ? react.mutate(type, {
-                  onError: (e) => toast.error(errorMessage(e)),
-              })
-            : requireLogin();
+    const onReact = async (type: Reaction) => {
+        if (!loggedIn) return requireLogin();
+        setReacting(true);
+        try {
+            // Clicking the same reaction again removes it.
+            const r =
+                post.myReaction === type
+                    ? await removeReaction(post.id)
+                    : await setReaction(post.id, type);
+            onChange({
+                ...post,
+                myReaction: r.myReaction,
+                counts: {
+                    ...post.counts,
+                    likes: r.likeCount,
+                    dislikes: r.dislikeCount,
+                },
+            });
+        } catch (e) {
+            toast.error(errorMessage(e));
+        } finally {
+            setReacting(false);
+        }
+    };
 
     const onShare = async ({ platform, href }: (typeof SHARE)[number]) => {
         // Window must open synchronously or popup blockers kick in; guests share without being counted.
@@ -94,7 +124,12 @@ function Actions({ post, loggedIn }: { post: PostDetail; loggedIn: boolean }) {
         let url = `${siteConfig.url}/blog/${post.slug}`;
         if (loggedIn) {
             try {
-                url = (await share.mutateAsync(platform)).shareUrl;
+                const res = await sharePost(post.id, platform);
+                url = res.shareUrl;
+                onChange({
+                    ...post,
+                    counts: { ...post.counts, shares: res.shareCount },
+                });
             } catch (e) {
                 toast.error(errorMessage(e));
             }
@@ -118,7 +153,7 @@ function Actions({ post, loggedIn }: { post: PostDetail; loggedIn: boolean }) {
                         variant={active ? "secondary" : "outline"}
                         aria-pressed={active}
                         aria-label={type === "like" ? "Like" : "Dislike"}
-                        disabled={react.isPending}
+                        disabled={reacting}
                         onClick={() => onReact(type)}
                     >
                         <Icon className={active ? "fill-current" : ""} />
@@ -151,25 +186,42 @@ function Actions({ post, loggedIn }: { post: PostDetail; loggedIn: boolean }) {
     );
 }
 
-function OwnerActions({ post }: { post: PostDetail }) {
+function OwnerActions({
+    post,
+    onChange,
+}: {
+    post: PostDetail;
+    onChange: OnChange;
+}) {
     const router = useRouter();
-    const del = useDeletePost();
-    const publish = useSavePost(post.id);
+    const [busy, setBusy] = useState(false);
+
+    const run = async (action: () => Promise<void>) => {
+        setBusy(true);
+        try {
+            await action();
+        } catch (e) {
+            toast.error(errorMessage(e));
+        } finally {
+            setBusy(false);
+        }
+    };
 
     return (
         <div className="flex flex-wrap gap-2">
             {post.status === "draft" && (
                 <Button
                     size="sm"
-                    disabled={publish.isPending}
+                    disabled={busy}
                     onClick={() =>
-                        publish.mutate(
-                            { status: "published" },
-                            {
-                                onSuccess: () => toast.success("Published"),
-                                onError: (e) => toast.error(errorMessage(e)),
-                            },
-                        )
+                        run(async () => {
+                            onChange(
+                                await updatePost(post.id, {
+                                    status: "published",
+                                }),
+                            );
+                            toast.success("Published");
+                        })
                     }
                 >
                     Publish
@@ -199,15 +251,12 @@ function OwnerActions({ post }: { post: PostDetail }) {
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <Button
                             variant="destructive"
-                            disabled={del.isPending}
+                            disabled={busy}
                             onClick={() =>
-                                del.mutate(post.id, {
-                                    onSuccess: () => {
-                                        toast.success("Post deleted");
-                                        router.replace("/");
-                                    },
-                                    onError: (e) =>
-                                        toast.error(errorMessage(e)),
+                                run(async () => {
+                                    await deletePost(post.id);
+                                    toast.success("Post deleted");
+                                    router.replace("/");
                                 })
                             }
                         >
@@ -221,10 +270,15 @@ function OwnerActions({ post }: { post: PostDetail }) {
 }
 
 export default function PostView({ slug }: { slug: string }) {
-    const { data: post, isPending, error } = usePost(slug);
-    const { data: me } = useMe();
+    const {
+        data: post,
+        loading,
+        error,
+        setData: setPost,
+    } = useFetch(() => getPostBySlug(slug), [slug]);
+    const { me } = useAuth();
 
-    if (isPending)
+    if (loading)
         return (
             <div className="mx-auto grid max-w-3xl gap-4 px-4 py-10 sm:px-6">
                 <Skeleton className="h-10 w-3/4" />
@@ -234,7 +288,7 @@ export default function PostView({ slug }: { slug: string }) {
             </div>
         );
 
-    if (error)
+    if (!post)
         return (
             <div className="mx-auto max-w-3xl px-4 py-20 text-center sm:px-6">
                 <h1 className="text-2xl font-bold">
@@ -299,7 +353,7 @@ export default function PostView({ slug }: { slug: string }) {
                         </span>
                     </span>
                 </Link>
-                {isOwner && <OwnerActions post={post} />}
+                {isOwner && <OwnerActions post={post} onChange={setPost} />}
             </div>
 
             {post.photoUrl && (
@@ -319,9 +373,25 @@ export default function PostView({ slug }: { slug: string }) {
             {post.status === "published" && (
                 <>
                     <div className="mt-10 border-t pt-6">
-                        <Actions post={post} loggedIn={!!me} />
+                        <Actions
+                            post={post}
+                            loggedIn={!!me}
+                            onChange={setPost}
+                        />
                     </div>
-                    <Comments post={post} me={me ?? null} />
+                    <Comments
+                        post={post}
+                        me={me ?? null}
+                        onCountChange={(delta) =>
+                            setPost({
+                                ...post,
+                                counts: {
+                                    ...post.counts,
+                                    comments: post.counts.comments + delta,
+                                },
+                            })
+                        }
+                    />
                 </>
             )}
         </article>

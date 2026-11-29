@@ -45,3 +45,13 @@ next-env.d.ts
 
 # todo notes (local only — uncomment after cloning template)
 # /.todo
+
+# playwright
+/test-results
+/playwright-report
+/blob-report
+/playwright/.cache
+/playwright/.auth
+
+# e2e login (local only)
+.env.e2e

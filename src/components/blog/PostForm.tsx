@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -8,7 +9,7 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import ImageUpload from "@/components/common/ImageUpload";
-import { useSavePost } from "@/react-query";
+import { createPost, updatePost } from "@/services";
 import type { PostDetail } from "@/types/post";
 import { errorMessage } from "@/utils/apiClient";
 import { postSchema, type PostFormInput } from "@/validations";
@@ -22,7 +23,8 @@ const bare =
 
 export default function PostForm({ post }: { post?: PostDetail }) {
     const router = useRouter();
-    const save = useSavePost(post?.id);
+    const [saving, setSaving] = useState(false);
+    const [saveError, setSaveError] = useState<unknown>(null);
     const { register, handleSubmit, formState, control, setValue } =
         useForm<PostFormInput>({
             resolver: zodResolver(postSchema),
@@ -41,29 +43,32 @@ export default function PostForm({ post }: { post?: PostDetail }) {
     const words = content.trim() ? content.trim().split(/\s+/).length : 0;
 
     const submit = (status: "draft" | "published") =>
-        handleSubmit((v) =>
-            save.mutate(
-                {
-                    ...v,
-                    excerpt: v.excerpt || null,
-                    photoUrl: v.photoUrl || null,
-                    status,
-                },
-                {
-                    onSuccess: (saved) => {
-                        toast.success(
-                            status === "draft"
-                                ? "Draft saved"
-                                : post?.status === "published"
-                                  ? "Changes saved"
-                                  : "Post published",
-                        );
-                        router.push(`/blog/${saved.slug}`);
-                    },
-                    onError: (e) => toast.error(errorMessage(e)),
-                },
-            ),
-        );
+        handleSubmit(async (v) => {
+            const body = {
+                ...v,
+                excerpt: v.excerpt || null,
+                photoUrl: v.photoUrl || null,
+                status,
+            };
+            setSaving(true);
+            setSaveError(null);
+            try {
+                const saved = post
+                    ? await updatePost(post.id, body)
+                    : await createPost(body);
+                toast.success(
+                    status === "draft"
+                        ? "Draft saved"
+                        : post?.status === "published"
+                          ? "Changes saved"
+                          : "Post published",
+                );
+                router.push(`/blog/${saved.slug}`);
+            } catch (e) {
+                setSaveError(e);
+                setSaving(false);
+            }
+        });
 
     const isPublished = post?.status === "published";
 
@@ -91,7 +96,7 @@ export default function PostForm({ post }: { post?: PostDetail }) {
                         <Button
                             type="button"
                             variant="outline"
-                            disabled={save.isPending}
+                            disabled={saving}
                             onClick={submit("draft")}
                         >
                             Save draft
@@ -100,13 +105,24 @@ export default function PostForm({ post }: { post?: PostDetail }) {
                     <Button
                         type="submit"
                         className="rounded-full px-4"
-                        disabled={save.isPending}
+                        disabled={saving}
                     >
-                        {save.isPending && <Loader2 className="animate-spin" />}
+                        {saving && <Loader2 className="animate-spin" />}
                         {isPublished ? "Save changes" : "Publish"}
                     </Button>
                 </div>
             </div>
+
+            {/* Stays until the next save attempt, unlike a toast */}
+            {!!saveError && (
+                <div
+                    role="alert"
+                    className="border-destructive/50 bg-destructive/10 text-destructive mb-6 rounded-lg border px-4 py-3 text-sm"
+                >
+                    <p className="font-medium">Couldn&apos;t save your post</p>
+                    <p className="mt-0.5">{errorMessage(saveError)}</p>
+                </div>
+            )}
 
             {/* Cover */}
             <div className="mb-8">

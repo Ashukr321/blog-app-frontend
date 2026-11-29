@@ -22,22 +22,25 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import UserAvatar from "@/components/common/UserAvatar";
-import { useLogout, useMe } from "@/react-query";
+import { useAuth } from "@/providers/AuthProvider";
 import { siteConfig } from "@/utils/site";
 
 export default function Header() {
-    const { data: me, isPending } = useMe();
-    const logout = useLogout();
+    const { me, logout } = useAuth();
     const router = useRouter();
 
     return (
         <header className="bg-background/70 sticky top-0 z-40 border-b backdrop-blur-xl">
             <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
-                <Link href="/" aria-label={`${siteConfig.name} home`} className="truncate">
+                <Link
+                    href="/"
+                    aria-label={`${siteConfig.name} home`}
+                    className="truncate"
+                >
                     <Logo />
                 </Link>
 
-                {isPending ? (
+                {me === undefined ? (
                     <Skeleton className="size-8 rounded-full" />
                 ) : me ? (
                     <div className="flex items-center gap-2">

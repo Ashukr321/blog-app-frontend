@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -16,13 +17,15 @@ import { Textarea } from "@/components/ui/textarea";
 import FormField from "@/components/common/FormField";
 import UserAvatar from "@/components/common/UserAvatar";
 import ImageUpload from "@/components/common/ImageUpload";
-import { useMe, useUpdateProfile } from "@/react-query";
+import { useAuth } from "@/providers/AuthProvider";
+import { updateMyProfile } from "@/services";
 import type { Profile } from "@/types/post";
 import { errorMessage } from "@/utils/apiClient";
 import { profileSchema, type ProfileInput } from "@/validations";
 
 function ProfileForm({ me }: { me: Profile }) {
-    const update = useUpdateProfile();
+    const { setMe } = useAuth();
+    const [saving, setSaving] = useState(false);
     const { register, handleSubmit, formState, control, reset, setValue } =
         useForm<ProfileInput>({
             resolver: zodResolver(profileSchema),
@@ -42,22 +45,24 @@ function ProfileForm({ me }: { me: Profile }) {
         <form
             noValidate
             className="grid gap-5"
-            onSubmit={handleSubmit((v) =>
-                update.mutate(
-                    {
-                        displayName: v.displayName,
-                        avatarUrl: v.avatarUrl || null,
-                        bio: v.bio || null,
-                    },
-                    {
-                        onSuccess: () => {
-                            reset(v);
-                            toast.success("Profile updated");
-                        },
-                        onError: (e) => toast.error(errorMessage(e)),
-                    },
-                ),
-            )}
+            onSubmit={handleSubmit(async (v) => {
+                setSaving(true);
+                try {
+                    setMe(
+                        await updateMyProfile({
+                            displayName: v.displayName,
+                            avatarUrl: v.avatarUrl || null,
+                            bio: v.bio || null,
+                        }),
+                    );
+                    reset(v);
+                    toast.success("Profile updated");
+                } catch (e) {
+                    toast.error(errorMessage(e));
+                } finally {
+                    setSaving(false);
+                }
+            })}
         >
             <div className="space-y-2">
                 <ImageUpload
@@ -114,16 +119,16 @@ function ProfileForm({ me }: { me: Profile }) {
                 type="submit"
                 size="lg"
                 className="sm:justify-self-end"
-                disabled={!isDirty || update.isPending}
+                disabled={!isDirty || saving}
             >
-                {update.isPending ? "Saving…" : "Save changes"}
+                {saving ? "Saving…" : "Save changes"}
             </Button>
         </form>
     );
 }
 
 export default function SettingsPage() {
-    const { data: me } = useMe();
+    const { me } = useAuth();
     if (!me) return null; // layout guards this
     return (
         <Card className="mx-auto max-w-xl">

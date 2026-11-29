@@ -6,13 +6,14 @@ import { buttonVariants } from "@/components/ui/button";
 import PostGrid from "@/components/blog/PostGrid";
 import EmptyState from "@/components/common/EmptyState";
 import UserAvatar from "@/components/common/UserAvatar";
-import { useAuthorPosts, useMe } from "@/react-query";
+import { useAuth } from "@/providers/AuthProvider";
+import { getAuthorPosts } from "@/services";
 
 function MyPosts({ userId }: { userId: string }) {
-    const posts = useAuthorPosts(userId);
     return (
         <PostGrid
-            query={posts}
+            key={userId}
+            load={(cursor) => getAuthorPosts(userId, cursor)}
             empty={
                 <EmptyState
                     title="Your first story awaits"
@@ -25,7 +26,7 @@ function MyPosts({ userId }: { userId: string }) {
 }
 
 export default function DashboardPage() {
-    const { data: me } = useMe();
+    const { me } = useAuth();
     if (!me) return null; // layout guards this
 
     return (

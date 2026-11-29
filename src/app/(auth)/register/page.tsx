@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
@@ -10,7 +11,8 @@ import { Input } from "@/components/ui/input";
 import AuthHeader from "@/components/common/AuthHeader";
 import FormField from "@/components/common/FormField";
 import PasswordInput from "@/components/common/PasswordInput";
-import { useRegister } from "@/react-query";
+import { useAuth } from "@/providers/AuthProvider";
+import { register as signUp } from "@/services";
 import { errorMessage } from "@/utils/apiClient";
 import { registerSchema, type RegisterInput } from "@/validations";
 
@@ -47,7 +49,9 @@ const fields = [
 
 export default function RegisterPage() {
     const router = useRouter();
-    const signup = useRegister();
+    const { signIn } = useAuth();
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState<unknown>(null);
     const { register, handleSubmit, formState } = useForm<RegisterInput>({
         resolver: zodResolver(registerSchema),
     });
@@ -62,12 +66,23 @@ export default function RegisterPage() {
             <form
                 noValidate
                 className="grid gap-4"
-                onSubmit={handleSubmit(({ name, email, password }) =>
-                    signup.mutate(
-                        { displayName: name, email, password },
-                        { onSuccess: () => router.replace("/dashboard") },
-                    ),
-                )}
+                onSubmit={handleSubmit(async ({ name, email, password }) => {
+                    setBusy(true);
+                    setError(null);
+                    try {
+                        await signIn(
+                            await signUp({
+                                displayName: name,
+                                email,
+                                password,
+                            }),
+                        );
+                        router.replace("/dashboard");
+                    } catch (e) {
+                        setError(e);
+                        setBusy(false);
+                    }
+                })}
             >
                 {fields.map(({ name, label, type, ...rest }) => {
                     const Field = type === "password" ? PasswordInput : Input;
@@ -92,21 +107,17 @@ export default function RegisterPage() {
                 <p className="text-muted-foreground -mt-2 text-xs">
                     Use upper &amp; lower case letters, a number and a symbol.
                 </p>
-                {signup.isError && (
+                {!!error && (
                     <p
                         role="alert"
                         className="bg-destructive/10 text-destructive rounded-lg px-3 py-2 text-sm"
                     >
-                        {errorMessage(signup.error)}
+                        {errorMessage(error)}
                     </p>
                 )}
-                <Button
-                    type="submit"
-                    className="h-11"
-                    disabled={signup.isPending}
-                >
-                    {signup.isPending && <Loader2 className="animate-spin" />}
-                    {signup.isPending ? "Creating account…" : "Create account"}
+                <Button type="submit" className="h-11" disabled={busy}>
+                    {busy && <Loader2 className="animate-spin" />}
+                    {busy ? "Creating account…" : "Create account"}
                 </Button>
             </form>
             <p className="text-muted-foreground mt-6 text-center text-sm">

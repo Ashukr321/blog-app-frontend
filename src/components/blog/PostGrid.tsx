@@ -1,14 +1,20 @@
 "use client";
 
 import { useState } from "react";
+import { toast } from "sonner";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import PostCard from "@/components/blog/PostCard";
-import type { useFeed } from "@/react-query";
+import { useFetch } from "@/hooks/useFetch";
+import type { Page, Post } from "@/types/post";
 import { errorMessage } from "@/utils/apiClient";
 
-type Props = { query: ReturnType<typeof useFeed>; empty: React.ReactNode };
+/** Loads the first page on mount; give it a `key` to start over (e.g. a different author). */
+type Props = {
+    load: (cursor?: string) => Promise<Page<Post>>;
+    empty: React.ReactNode;
+};
 
 const GridSkeleton = () => (
     <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -18,39 +24,47 @@ const GridSkeleton = () => (
     </div>
 );
 
-// The API is cursor-based, so pages are fetched in order and cached; Previous just steps back.
-export default function PostGrid({ query, empty }: Props) {
-    const {
-        data,
-        isPending,
-        isError,
-        error,
-        hasNextPage,
-        fetchNextPage,
-        isFetchingNextPage,
-    } = query;
+// The API is cursor-based, so pages are fetched in order and kept; Previous just steps back.
+export default function PostGrid({ load, empty }: Props) {
+    const first = useFetch(() => load(), []);
+    const [more, setMore] = useState<Page<Post>[]>([]);
     const [page, setPage] = useState(0);
+    const [fetching, setFetching] = useState(false);
 
-    if (isPending) return <GridSkeleton />;
-    if (isError)
+    if (first.loading) return <GridSkeleton />;
+    if (!first.data)
         return (
-            <p className="text-destructive text-sm">{errorMessage(error)}</p>
+            <p className="text-destructive text-sm">
+                {errorMessage(first.error)}
+            </p>
         );
 
-    const pages = data.pages;
+    const pages = [first.data, ...more];
     const current = pages[Math.min(page, pages.length - 1)].data;
     if (!current.length) return <>{empty}</>;
 
-    const canNext = page < pages.length - 1 || hasNextPage;
+    const nextCursor = pages[pages.length - 1].meta.nextCursor;
+    const canNext = page < pages.length - 1 || !!nextCursor;
     const goTo = async (p: number) => {
-        if (p >= pages.length) await fetchNextPage();
+        if (p >= pages.length) {
+            setFetching(true);
+            try {
+                const next = await load(nextCursor ?? undefined);
+                setMore((m) => [...m, next]);
+            } catch (e) {
+                toast.error(errorMessage(e));
+                return;
+            } finally {
+                setFetching(false);
+            }
+        }
         setPage(p);
         window.scrollTo({ top: 0, behavior: "smooth" });
     };
 
     return (
         <>
-            {isFetchingNextPage ? (
+            {fetching ? (
                 <GridSkeleton />
             ) : (
                 <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -76,7 +90,7 @@ export default function PostGrid({ query, empty }: Props) {
                     </span>
                     <Button
                         variant="outline"
-                        disabled={!canNext || isFetchingNextPage}
+                        disabled={!canNext || fetching}
                         onClick={() => goTo(page + 1)}
                     >
                         Next <ChevronRight />

@@ -5,7 +5,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import PostGrid from "@/components/blog/PostGrid";
 import EmptyState from "@/components/common/EmptyState";
 import UserAvatar from "@/components/common/UserAvatar";
-import { useAuthorPosts, useProfile } from "@/react-query";
+import { useFetch } from "@/hooks/useFetch";
+import { getAuthorPosts, getProfile } from "@/services";
 import { errorMessage } from "@/utils/apiClient";
 import { formatDate } from "@/utils/format";
 
@@ -15,14 +16,17 @@ export default function ProfilePage({
     params: Promise<{ userId: string }>;
 }) {
     const { userId } = use(params);
-    const { data: profile, isPending, error } = useProfile(userId);
-    const posts = useAuthorPosts(userId);
+    const {
+        data: profile,
+        loading,
+        error,
+    } = useFetch(() => getProfile(userId), [userId]);
 
     return (
         <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
-            {isPending ? (
+            {loading ? (
                 <Skeleton className="h-20 w-full max-w-md" />
-            ) : error ? (
+            ) : !profile ? (
                 <p className="text-destructive">{errorMessage(error)}</p>
             ) : (
                 <>
@@ -44,7 +48,8 @@ export default function ProfilePage({
                         </div>
                     </div>
                     <PostGrid
-                        query={posts}
+                        key={userId}
+                        load={(cursor) => getAuthorPosts(userId, cursor)}
                         empty={
                             <EmptyState
                                 title="No posts yet"

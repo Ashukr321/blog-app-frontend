@@ -3,11 +3,11 @@
 import Hero from "@/components/home/Hero";
 import PostGrid from "@/components/blog/PostGrid";
 import EmptyState from "@/components/common/EmptyState";
-import { useFeed, useMe } from "@/react-query";
+import { useAuth } from "@/providers/AuthProvider";
+import { getFeed } from "@/services";
 
 export default function Home() {
-    const feed = useFeed();
-    const { data: me } = useMe();
+    const { me } = useAuth();
 
     return (
         <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
@@ -25,7 +25,7 @@ export default function Home() {
                     </div>
                 </div>
                 <PostGrid
-                    query={feed}
+                    load={getFeed}
                     empty={
                         <EmptyState
                             title="Nothing here yet"

@@ -36,13 +36,40 @@ export const tokenStore = {
 
 export const apiClient = axios.create({ baseURL: API_URL });
 
+// Logs every service call in dev. Bodies are left out: login/register carry passwords.
+const logApi = process.env.NODE_ENV !== "production";
+const callName = (c?: { method?: string; url?: string }) =>
+    `${c?.method?.toUpperCase()} ${c?.url}`;
+
 apiClient.interceptors.request.use((config) => {
     const token = tokenStore.get();
     if (token) config.headers.Authorization = `Bearer ${token}`;
+    if (logApi) console.log(`[api] → ${callName(config)}`);
     return config;
 });
 
-apiClient.interceptors.response.use(undefined, (error) => {
+apiClient.interceptors.response.use(
+    (res) => {
+        if (logApi)
+            console.log(`[api] ← ${res.status} ${callName(res.config)}`);
+        return res;
+    },
+    (error) => {
+        if (logApi)
+            console.log(
+                `[api] ✗ ${callName(error.config)}`,
+                error.response
+                    ? `${error.response.status} ${error.response.data?.message ?? ""}`
+                    : "no response (API down or blocked by CORS)",
+            );
+        return onError(error);
+    },
+);
+
+function onError(error: {
+    response?: { status: number };
+    config?: { headers?: { Authorization?: unknown } };
+}) {
     // A stale token breaks even public endpoints: drop it so the retry goes through as a guest.
     if (
         error.response?.status === 401 &&
@@ -52,7 +79,7 @@ apiClient.interceptors.response.use(undefined, (error) => {
         window.dispatchEvent(new Event(AUTH_LOGOUT_EVENT));
     }
     return Promise.reject(error);
-});
+}
 
 // API errors are `{ message }` (incl. the 429 shape), so this works for every status.
 export function errorMessage(error: unknown): string {

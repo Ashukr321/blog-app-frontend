@@ -4,7 +4,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ImagePlus, Loader2, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { IMAGE_TYPES, MAX_IMAGE_BYTES, useUploadImage } from "@/react-query";
+import { IMAGE_TYPES, MAX_IMAGE_BYTES, uploadImage } from "@/services";
 import { errorMessage } from "@/utils/apiClient";
 import { cn } from "@/lib/utils";
 
@@ -26,22 +26,26 @@ export default function ImageUpload({
     preview,
 }: Props) {
     const input = useRef<HTMLInputElement>(null);
-    const upload = useUploadImage();
+    const [busy, setBusy] = useState(false);
     const [dragging, setDragging] = useState(false);
 
     const pick = () => input.current?.click();
 
-    const send = (file?: File) => {
+    const send = async (file?: File) => {
         if (!file) return;
         // Same limits the API enforces; checking here saves a slow failed upload.
         if (!IMAGE_TYPES.includes(file.type))
             return toast.error("Use a JPEG, PNG, WebP or GIF image.");
         if (file.size > MAX_IMAGE_BYTES)
             return toast.error("Image must be 5 MB or smaller.");
-        upload.mutate(file, {
-            onSuccess: (url) => onChange(url),
-            onError: (e) => toast.error(errorMessage(e)),
-        });
+        setBusy(true);
+        try {
+            onChange(await uploadImage(file));
+        } catch (e) {
+            toast.error(errorMessage(e));
+        } finally {
+            setBusy(false);
+        }
     };
 
     const fileInput = (
@@ -59,10 +63,15 @@ export default function ImageUpload({
         />
     );
 
-    const busy = upload.isPending;
     const actions = value && (
         <div className="flex gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={pick} disabled={busy}>
+            <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={pick}
+                disabled={busy}
+            >
                 {busy ? <Loader2 className="animate-spin" /> : <RefreshCw />}
                 Replace
             </Button>
@@ -86,8 +95,18 @@ export default function ImageUpload({
                 {value ? (
                     actions
                 ) : (
-                    <Button type="button" variant="outline" size="sm" onClick={pick} disabled={busy}>
-                        {busy ? <Loader2 className="animate-spin" /> : <ImagePlus />}
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={pick}
+                        disabled={busy}
+                    >
+                        {busy ? (
+                            <Loader2 className="animate-spin" />
+                        ) : (
+                            <ImagePlus />
+                        )}
                         {busy ? "Uploading…" : label}
                     </Button>
                 )}
@@ -146,7 +165,8 @@ export default function ImageUpload({
                         {busy ? "Uploading…" : label}
                     </span>
                     <span className="text-xs">
-                        Click or drag an image here · JPEG, PNG, WebP or GIF up to 5 MB
+                        Click or drag an image here · JPEG, PNG, WebP or GIF up
+                        to 5 MB
                     </span>
                 </button>
             )}

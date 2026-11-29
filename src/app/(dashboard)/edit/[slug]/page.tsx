@@ -3,7 +3,9 @@
 import { use } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import PostForm from "@/components/blog/PostForm";
-import { useMe, usePost } from "@/react-query";
+import { useFetch } from "@/hooks/useFetch";
+import { useAuth } from "@/providers/AuthProvider";
+import { getPostBySlug } from "@/services";
 import { errorMessage } from "@/utils/apiClient";
 
 export default function EditPostPage({
@@ -12,11 +14,15 @@ export default function EditPostPage({
     params: Promise<{ slug: string }>;
 }) {
     const { slug } = use(params);
-    const { data: post, isPending, error } = usePost(slug);
-    const { data: me } = useMe();
+    const {
+        data: post,
+        loading,
+        error,
+    } = useFetch(() => getPostBySlug(slug), [slug]);
+    const { me } = useAuth();
 
-    if (isPending) return <Skeleton className="h-96 w-full rounded-xl" />;
-    if (error) return <p className="text-destructive">{errorMessage(error)}</p>;
+    if (loading) return <Skeleton className="h-96 w-full rounded-xl" />;
+    if (!post) return <p className="text-destructive">{errorMessage(error)}</p>;
     if (post.author.id !== me?.userId)
         return (
             <p className="text-muted-foreground">
